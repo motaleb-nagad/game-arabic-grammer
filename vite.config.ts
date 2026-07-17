@@ -7,6 +7,15 @@ import { VitePWA } from 'vite-plugin-pwa';
 // web and inside the Capacitor native webview (which serves from the filesystem).
 export default defineConfig({
   base: './',
+  build: {
+    rollupOptions: {
+      // Two entry points: the game (index.html) and the admin dashboard (admin.html).
+      input: {
+        main: 'index.html',
+        admin: 'admin.html',
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({

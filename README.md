@@ -27,6 +27,28 @@ Quranic diacritics and Bengali script reliably.
 - **React 18 + TypeScript + Vite** — fast build, code-splitting for lesson data.
 - **vite-plugin-pwa** — offline service worker + installable web app manifest.
 - **Capacitor** — wraps the same build into native iOS/Android projects.
+- **Node + Express + Postgres backend** (`server/`) — phone-OTP login, points
+  tracking, admin analytics, reward → BDT redemption, sandbox-ready bKash/Nagad
+  payouts.
+
+## Accounts, rewards & admin
+
+The game is gated behind **phone-OTP login** and syncs each completed section's
+points to the backend. Students open **Rewards** to convert points into BDT and
+request a **bKash / Nagad** payout.
+
+- **Admin dashboard**: build output serves `admin.html` (dev: `/admin.html`).
+  Log in with a number listed in the server's `ADMIN_PHONES` to see downloads,
+  active users, a points leaderboard, and to approve/reject payouts.
+- **Frontend ↔ backend**: set `VITE_API_URL` (see `.env.example`) to the API URL.
+- **Payouts today**: the backend ships with a **sandbox** payout provider so the
+  whole redeem → approve → pay flow works before you have MFS credentials. Real
+  disbursement to bKash/Nagad needs a **Merchant + Disbursement (B2C)** agreement
+  — see `server/README.md`.
+
+Run the backend from `server/` (`npm install && npm run db:up && npm run
+prisma:migrate && npm run seed && npm run dev`); full details in
+[`server/README.md`](server/README.md).
 
 ## Responsive & native details
 

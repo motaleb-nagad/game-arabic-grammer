@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum Mfs {
+  BKASH
+  NAGAD
+}
+
+enum RedemptionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+  FAILED
+}
+
+model User {
+  id          String   @id @default(cuid())
+  phone       String   @unique // E.164, e.g. +8801XXXXXXXXX
+  name        String?
+  role        Role     @default(STUDENT)
+  // Redeemable balance = lifetime earned − points already spent on redemptions.
+  points      Int      @default(0)
+  totalEarned Int      @default(0)
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  pointEvents PointEvent[]
+  redemptions Redemption[]
+
+  @@index([lastSeenAt])
+}
+
+// One row per issued OTP. Codes are stored hashed, never in plaintext.
+model OtpCode {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone])
+}
+
+// Append-only ledger of every point award (audit trail for the admin).
+model PointEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Int
+  reason    String // e.g. "section_complete:12"
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// A student's request to convert points into BDT, sent to their MFS wallet.
+model Redemption {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  points        Int
+  amountBdt     Int
+  provider      Mfs
+  accountNumber String
+  status        RedemptionStatus @default(PENDING)
+  payoutRef     String? // reference returned by the payout provider
+  reviewedById  String?
+  reviewedAt    DateTime?
+  note          String?
+  createdAt     DateTime         @default(now())
+
+  @@index([status])
+  @@index([userId])
+}
+
+// Unique app installs, pinged once per device before/independent of login.
+// (Store dashboards give the official download count; this tracks first-opens.)
+model Install {
+  id        String   @id @default(cuid())
+  deviceId  String   @unique
+  platform  String? // "web" | "android" | "ios"
+  createdAt DateTime @default(now())
+}

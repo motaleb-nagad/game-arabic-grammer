@@ -55,7 +55,15 @@ interface State {
 
 const S = (o: CSSProperties): CSSProperties => o;
 
-export default class App extends Component<Record<string, never>, State> {
+export interface AppProps {
+  // Called after a section is completed, so the shell can sync earned points
+  // to the backend. Optional so the game still runs standalone.
+  onSectionComplete?: (sectionIndex: number, earnedXP: number) => void;
+  onOpenRewards?: () => void;
+  onLogout?: () => void;
+}
+
+export default class App extends Component<AppProps, State> {
   private SECTIONS: Section[] | null = null;
   private _timer: number | undefined;
   private _toastT: number | undefined;
@@ -267,6 +275,7 @@ export default class App extends Component<Record<string, never>, State> {
       this._lastDay = today;
     }
     const i = this.state.secIndex;
+    const earned = this.state.lessonXP;
     this.setState(
       (s) => ({
         xp: s.xp + s.lessonXP,
@@ -274,7 +283,11 @@ export default class App extends Component<Record<string, never>, State> {
         completed: s.completed.includes(i) ? s.completed : [...s.completed, i],
         screen: 'reward' as Screen,
       }),
-      () => this.save(),
+      () => {
+        this.save();
+        // Sync earned reward points to the backend (best-effort).
+        this.props.onSectionComplete?.(i, earned);
+      },
     );
   }
 
@@ -690,6 +703,19 @@ export default class App extends Component<Record<string, never>, State> {
               >
                 QA {v.qaState}
               </button>
+              {this.props.onOpenRewards && (
+                <button
+                  onClick={this.props.onOpenRewards}
+                  style={S({ border: '2px solid var(--color-accent)', background: 'var(--color-accent)', color: '#fff', padding: '5px 12px', fontFamily: 'var(--font-heading),sans-serif', fontWeight: 700, fontSize: 12, letterSpacing: '.5px', cursor: 'pointer', textAlign: 'left' })}
+                >
+                  ★ REWARDS
+                </button>
+              )}
+              {this.props.onLogout && (
+                <button onClick={this.props.onLogout} className="ghost-btn hide-xs" style={S({ padding: '5px 12px', fontSize: 12, textAlign: 'left' })}>
+                  LOGOUT
+                </button>
+              )}
             </div>
             <div style={S({ maxWidth: 1080, width: '100%', margin: '0 auto', boxSizing: 'border-box', padding: '0 24px 64px' })}>
               <div style={S({ display: 'flex', alignItems: 'center', gap: 18, padding: '32px 0 24px', borderBottom: '2px solid var(--color-divider)' })}>
