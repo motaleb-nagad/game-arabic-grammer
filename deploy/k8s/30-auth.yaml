@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: nahwquest
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: auth }
+  template:
+    metadata:
+      labels: { app: auth }
+    spec:
+      containers:
+        - name: auth
+          image: your-registry/nahw-auth:latest # ← push services/auth image here
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: PORT, value: '8080' }
+            - name: NODE_ENV
+              valueFrom: { configMapKeyRef: { name: nahw-config, key: NODE_ENV } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: nahw-secrets, key: AUTH_DATABASE_URL } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: nahw-secrets, key: JWT_SECRET } }
+            - name: JWT_EXPIRES_IN
+              valueFrom: { configMapKeyRef: { name: nahw-config, key: JWT_EXPIRES_IN } }
+            - name: ADMIN_PHONES
+              valueFrom: { configMapKeyRef: { name: nahw-config, key: ADMIN_PHONES } }
+            - name: NOTIFICATION_URL
+              valueFrom: { configMapKeyRef: { name: nahw-config, key: NOTIFICATION_URL } }
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 15
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  namespace: nahwquest
+spec:
+  selector: { app: auth }
+  ports: [{ port: 8080, targetPort: 8080 }]

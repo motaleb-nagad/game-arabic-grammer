@@ -1,0 +1,33 @@
+# Host-based routing (nginx ingress controller assumed; adjust class/annotations
+# for your controller, and add cert-manager annotations for TLS).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nahwquest
+  namespace: nahwquest
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 2m
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: app.example.com # ← the game
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web, port: { number: 80 } }
+    - host: admin.example.com # ← admin portal
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: admin, port: { number: 80 } }
+    - host: api.example.com # ← API gateway (only public backend entry)
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: gateway, port: { number: 8080 } }

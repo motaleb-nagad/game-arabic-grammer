@@ -1,0 +1,74 @@
+# Single-node Postgres for the cluster. For production consider a managed
+# database or an operator (CloudNativePG / Crunchy) instead.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: nahwquest
+data:
+  01-create-dbs.sh: |
+    #!/bin/sh
+    set -e
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<SQL
+    CREATE DATABASE authdb OWNER $POSTGRES_USER;
+    CREATE DATABASE coredb OWNER $POSTGRES_USER;
+    SQL
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pgdata
+  namespace: nahwquest
+spec:
+  accessModes: ['ReadWriteOnce']
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: nahwquest
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - name: POSTGRES_USER
+              value: nahw
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: nahw-secrets, key: POSTGRES_PASSWORD } }
+            - name: POSTGRES_DB
+              value: nahw
+          ports: [{ containerPort: 5432 }]
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+          readinessProbe:
+            exec: { command: ['pg_isready', '-U', 'nahw'] }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: pgdata }
+        - name: init
+          configMap: { name: postgres-init, defaultMode: 0755 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: nahwquest
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]

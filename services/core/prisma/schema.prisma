@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Mfs {
+  BKASH
+  NAGAD
+}
+
+enum RedemptionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+  FAILED
+}
+
+// Local replica of the identity (from JWT claims) + game economy state.
+// userId comes from auth-service; there is no cross-database FK — this is the
+// service boundary. Refreshed on every authenticated request.
+model Profile {
+  userId      String   @id
+  phone       String
+  name        String?
+  role        String   @default("STUDENT")
+  points      Int      @default(0)
+  totalEarned Int      @default(0)
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  pointEvents PointEvent[]
+  redemptions Redemption[]
+
+  @@index([lastSeenAt])
+}
+
+// Append-only ledger of every point award (audit trail for the admin).
+model PointEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  profile   Profile  @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  amount    Int
+  reason    String // e.g. "section_complete:12"
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// A student's request to convert points into BDT, sent to their MFS wallet.
+model Redemption {
+  id            String           @id @default(cuid())
+  userId        String
+  profile       Profile          @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  points        Int
+  amountBdt     Int
+  provider      Mfs
+  accountNumber String
+  status        RedemptionStatus @default(PENDING)
+  payoutRef     String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  note          String?
+  createdAt     DateTime         @default(now())
+
+  @@index([status])
+  @@index([userId])
+}
+
+// Unique app installs, pinged once per device (downloads proxy).
+model Install {
+  id        String   @id @default(cuid())
+  deviceId  String   @unique
+  platform  String?
+  createdAt DateTime @default(now())
+}

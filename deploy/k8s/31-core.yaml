@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core
+  namespace: nahwquest
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: core }
+  template:
+    metadata:
+      labels: { app: core }
+    spec:
+      containers:
+        - name: core
+          image: your-registry/nahw-core:latest # ← push services/core image here
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: PORT, value: '8080' }
+            - name: NODE_ENV
+              valueFrom: { configMapKeyRef: { name: nahw-config, key: NODE_ENV } }
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: nahw-secrets, key: CORE_DATABASE_URL } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: nahw-secrets, key: JWT_SECRET } }
+            - name: REWARD_POINTS_PER_BDT
+              valueFrom: { configMapKeyRef: { name: nahw-config, key: REWARD_POINTS_PER_BDT } }
+            - name: MIN_REDEEM_POINTS
+              valueFrom: { configMapKeyRef: { name: nahw-config, key: MIN_REDEEM_POINTS } }
+            - name: PAYOUT_PROVIDER
+              valueFrom: { configMapKeyRef: { name: nahw-config, key: PAYOUT_PROVIDER } }
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 15
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: core
+  namespace: nahwquest
+spec:
+  selector: { app: core }
+  ports: [{ port: 8080, targetPort: 8080 }]

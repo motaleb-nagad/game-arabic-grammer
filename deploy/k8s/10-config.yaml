@@ -1,0 +1,35 @@
+# Non-secret configuration shared by the services.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nahw-config
+  namespace: nahwquest
+data:
+  NODE_ENV: 'production'
+  JWT_EXPIRES_IN: '30d'
+  REWARD_POINTS_PER_BDT: '100'
+  MIN_REDEEM_POINTS: '1000'
+  PAYOUT_PROVIDER: 'mock' # switch to bkash/nagad when B2C credentials exist
+  SMS_PROVIDER: 'mock' # switch to bdgateway for a local BD SMS gateway
+  ADMIN_PHONES: '+8801700000000'
+  NOTIFICATION_URL: 'http://notification:8080'
+  AUTH_URL: 'http://auth:8080'
+  CORE_URL: 'http://core:8080'
+  # Public origins allowed by the gateway's CORS:
+  CORS_ORIGINS: 'https://app.example.com,https://admin.example.com'
+---
+# Secrets — REPLACE these placeholder values (kubectl create secret / sealed-secrets / SOPS).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: nahw-secrets
+  namespace: nahwquest
+type: Opaque
+stringData:
+  JWT_SECRET: 'change-me-in-production'
+  POSTGRES_PASSWORD: 'change-me-too'
+  AUTH_DATABASE_URL: 'postgresql://nahw:change-me-too@postgres:5432/authdb?schema=public'
+  CORE_DATABASE_URL: 'postgresql://nahw:change-me-too@postgres:5432/coredb?schema=public'
+  # SMS gateway credentials (when SMS_PROVIDER=bdgateway):
+  SMS_GATEWAY_URL: ''
+  SMS_GATEWAY_HEADERS: ''

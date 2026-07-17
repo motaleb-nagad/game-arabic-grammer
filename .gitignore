@@ -7,8 +7,8 @@ dist-ssr/
 *.local
 
 # Capacitor native projects (generated with `npx cap add`)
-/android/
-/ios/
+apps/web/android/
+apps/web/ios/
 
 # logs
 npm-debug.log*

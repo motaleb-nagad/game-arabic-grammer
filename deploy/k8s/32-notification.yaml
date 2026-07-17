@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification
+  namespace: nahwquest
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: notification }
+  template:
+    metadata:
+      labels: { app: notification }
+    spec:
+      containers:
+        - name: notification
+          image: your-registry/nahw-notification:latest # ← push services/notification image here
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: PORT, value: '8080' }
+            - name: SMS_PROVIDER
+              valueFrom: { configMapKeyRef: { name: nahw-config, key: SMS_PROVIDER } }
+            - name: SMS_GATEWAY_URL
+              valueFrom: { secretKeyRef: { name: nahw-secrets, key: SMS_GATEWAY_URL, optional: true } }
+            - name: SMS_GATEWAY_HEADERS
+              valueFrom: { secretKeyRef: { name: nahw-secrets, key: SMS_GATEWAY_HEADERS, optional: true } }
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            initialDelaySeconds: 5
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification
+  namespace: nahwquest
+spec:
+  selector: { app: notification }
+  ports: [{ port: 8080, targetPort: 8080 }]

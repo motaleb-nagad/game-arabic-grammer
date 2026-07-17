@@ -1,0 +1,107 @@
+# Nahw Quest — full local stack.
+#   docker compose up --build
+#
+# Game:          http://localhost:3000
+# Admin portal:  http://localhost:3001
+# API gateway:   http://localhost:8080
+#
+# Change JWT_SECRET and ADMIN_PHONES before any shared deployment.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nahw
+      POSTGRES_PASSWORD: nahw
+      # authdb + coredb are created by the init script (db-per-service).
+      POSTGRES_DB: nahw
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - '5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nahw']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  auth:
+    build: ./services/auth
+    environment:
+      PORT: 8080
+      NODE_ENV: development # keep dev so OTP devCode works without SMS; set to production for real deployments
+      DATABASE_URL: postgresql://nahw:nahw@postgres:5432/authdb?schema=public
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      JWT_EXPIRES_IN: 30d
+      ADMIN_PHONES: ${ADMIN_PHONES:-+8801700000000}
+      NOTIFICATION_URL: http://notification:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '8081:8080'
+
+  core:
+    build: ./services/core
+    environment:
+      PORT: 8080
+      NODE_ENV: development
+      DATABASE_URL: postgresql://nahw:nahw@postgres:5432/coredb?schema=public
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      REWARD_POINTS_PER_BDT: ${REWARD_POINTS_PER_BDT:-100}
+      MIN_REDEEM_POINTS: ${MIN_REDEEM_POINTS:-1000}
+      PAYOUT_PROVIDER: ${PAYOUT_PROVIDER:-mock}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '8082:8080'
+
+  notification:
+    build: ./services/notification
+    environment:
+      PORT: 8080
+      SMS_PROVIDER: ${SMS_PROVIDER:-mock}
+      # For a local BD gateway set SMS_PROVIDER=bdgateway and:
+      SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
+      SMS_GATEWAY_METHOD: ${SMS_GATEWAY_METHOD:-POST}
+      SMS_GATEWAY_BODY: ${SMS_GATEWAY_BODY:-}
+      SMS_GATEWAY_HEADERS: ${SMS_GATEWAY_HEADERS:-}
+    ports:
+      - '8083:8080'
+
+  gateway:
+    build: ./services/gateway
+    environment:
+      PORT: 8080
+      AUTH_URL: http://auth:8080
+      CORE_URL: http://core:8080
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001,http://localhost:5173,http://localhost:5174
+    depends_on:
+      - auth
+      - core
+    ports:
+      - '8080:8080'
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        VITE_API_URL: http://localhost:8080
+    depends_on:
+      - gateway
+    ports:
+      - '3000:80'
+
+  admin:
+    build:
+      context: ./apps/admin
+      args:
+        VITE_API_URL: http://localhost:8080
+    depends_on:
+      - gateway
+    ports:
+      - '3001:80'
+
+volumes:
+  pgdata:
